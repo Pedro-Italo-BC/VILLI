@@ -228,61 +228,52 @@ LIST_VILLI_PIECE_OBJ* traceBorder(iftImage *label_img, int start_pixel, int labe
 
     iftVoxel start = iftGetVoxelCoord(label_img, start_pixel);
     iftVoxel current = start;
-
-    int direction = 0;
     list->layer = start.z;
 
-    bool neighbor_found = false;
-    int start_direction = -1;
-    int start_visit_count = 0;
-    int security_max_steps = label_img->xsize * label_img->ysize;
-    int steps = 0;
+    if(label_img->val[start_pixel] != label) {
+        return list;
+    }
 
-    do {
-        neighbor_found = false;
-        steps++;
-        int ndir = 0;
-        for (int i = 0; !neighbor_found && i < 8; i++) {
-            ndir = (direction + i) % 8;
+    int direction = 0;
+    int first_ndir = -1;
+    bool closed = false;   
+    bool found = true;
+    int steps = 0;
+    int max_steps = 4 * label_img->xsize * label_img->ysize;
+
+    while(found && !closed && steps < max_steps) {
+        found = false;
+
+        for(int i = 0; !found && i < 8; i++) {
+            int ndir = (direction + i) % 8;
             iftVoxel next = {
                 current.x + dx[ndir],
                 current.y + dy[ndir],
                 current.z
             };
-            if (iftValidVoxel(label_img, next)) {
-                int idx = iftGetVoxelIndex(label_img, next);
-                if (label_img->val[idx] == label) {
-                    villiAddPieceObj(
-                        list,
-                        villiCreatePieceObj(current, ndir)
-                    );
-                    
-                    current = next;
-                    direction = (ndir + 6) % 8;
-                    neighbor_found = true;
 
-                    if (current.x == start.x &&
-                        current.y == start.y &&
-                        current.z == start.z)
-                    {
-                        if (start_direction == -1) {
-                            start_direction = direction;
-                        } else if (direction == start_direction) {
-                            start_visit_count = 2;
-                        }
-                    }
+            if(iftValidVoxel(label_img, next) && label_img->val[iftGetVoxelIndex(label_img, next)] == label) {
+                found = true;
+                
+                if(first_ndir == -1) {
+                    first_ndir = ndir;
+                } else if (current.x == start.x && current.y == start.y && current.z == start.z && ndir == first_ndir) {
+                    closed = true;
+                }
+
+                if(!closed) {
+                    villiAddPieceObj(list, villiCreatePieceObj(current, ndir));
+                    current   = next;
+                    direction = (ndir + 6) % 8;
                 }
             }
         }
-
-    } while (
-        neighbor_found &&
-        start_visit_count < 2 &&
-        steps < security_max_steps
-    );
+        steps++;
+    }
 
     return list;
 }
+
 
 iftColor computeMeanColor(iftImage *orig, iftImage *label_img, int label) {
     iftColor c = {0};
